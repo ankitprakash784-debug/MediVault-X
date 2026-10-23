@@ -26,10 +26,10 @@ const visits = [
 ]
 
 function PatientDashboard({ onSignOut }) {
+  const [activeSection, setActiveSection] = useState('overview')
   const [requesterId, setRequesterId] = useState('PAT-DEMO-1001')
   const [recordOwnerId, setRecordOwnerId] = useState('PAT-DEMO-2002')
   const [simulationRun, setSimulationRun] = useState(false)
-
   const requestValid =
     requesterId.trim() !== '' && recordOwnerId.trim() !== ''
 
@@ -70,14 +70,63 @@ function PatientDashboard({ onSignOut }) {
         <aside className="dashboard-sidebar">
           <p className="sidebar-label">PATIENT WORKSPACE</p>
 
-          <nav aria-label="Patient navigation">
-            <a className="nav-item active" href="#overview">◈ <span>Overview</span></a>
-            <a className="nav-item" href="#records">▤ <span>Medical Records</span></a>
-            <a className="nav-item" href="#prescriptions">℞ <span>Prescriptions</span></a>
-            <a className="nav-item" href="#visits">◷ <span>Visit History</span></a>
-            <a className="nav-item" href="#access-history">⌁ <span>Access History</span></a>
-            <a className="nav-item security-nav" href="#security-lab">⬡ <span>Security Lab</span></a>
-          </nav>
+         <nav aria-label="Patient navigation">
+  <a
+    className={`nav-item ${activeSection === 'overview' ? 'active' : ''}`}
+    href="#overview"
+    onClick={() => setActiveSection('overview')}
+  >
+    ◈ <span>Overview</span>
+  </a>
+
+  <a
+    className={`nav-item ${activeSection === 'profile' ? 'active' : ''}`}
+    href="#patient-profile"
+    onClick={() => setActiveSection('profile')}
+  >
+    ◉ <span>Patient Profile</span>
+  </a>
+
+  <a
+    className={`nav-item ${activeSection === 'records' ? 'active' : ''}`}
+    href="#records"
+    onClick={() => setActiveSection('records')}
+  >
+    ▤ <span>Medical Records</span>
+  </a>
+
+  <a
+    className={`nav-item ${activeSection === 'prescriptions' ? 'active' : ''}`}
+    href="#prescriptions"
+    onClick={() => setActiveSection('prescriptions')}
+  >
+    ℞ <span>Prescriptions</span>
+  </a>
+
+  <a
+    className={`nav-item ${activeSection === 'visits' ? 'active' : ''}`}
+    href="#visits"
+    onClick={() => setActiveSection('visits')}
+  >
+    ◷ <span>Visit History</span>
+  </a>
+
+  <a
+    className={`nav-item ${activeSection === 'access-history' ? 'active' : ''}`}
+    href="#access-history"
+    onClick={() => setActiveSection('access-history')}
+  >
+    ⌁ <span>Access History</span>
+  </a>
+
+  <a
+    className={`nav-item security-nav ${activeSection === 'security-lab' ? 'active' : ''}`}
+    href="#security-lab"
+    onClick={() => setActiveSection('security-lab')}
+  >
+    ⬡ <span>Security Lab</span>
+  </a>
+</nav>
 
           <div className="sidebar-security-note">
             <span>⬡</span>
@@ -106,22 +155,91 @@ function PatientDashboard({ onSignOut }) {
             </p>
           </div>
 
-          <section className="profile-card" aria-label="Demo patient profile">
-            <div className="profile-avatar">AM</div>
-            <div className="profile-details">
-              <span className="profile-label">SYNTHETIC PATIENT PROFILE</span>
-              <h2>{demoPatient.name}</h2>
-              <p>Demo Patient ID: {demoPatient.patientId}</p>
-            </div>
-            <div className="profile-meta">
-              <span>Blood group</span>
-              <strong>{demoPatient.bloodGroup}</strong>
-            </div>
-            <div className="profile-meta">
-              <span>Last demo visit</span>
-              <strong>{demoPatient.lastVisit}</strong>
-            </div>
-          </section>
+
+{activeSection === 'profile' ? (
+  <section className="data-panel patient-profile-page" id="patient-profile">
+    <div className="section-heading compact-heading">
+      <div>
+        <h2>Patient Profile</h2>
+        <p>View your personal details and health information.</p>
+      </div>
+      <span className="pending-chip">DEMO PROFILE</span>
+    </div>
+
+    <div className="profile-card" aria-label="Demo patient profile">
+      <div className="profile-avatar">AM</div>
+      <div className="profile-details">
+        <span className="profile-label">PATIENT INFORMATION</span>
+        <h2>{demoPatient.name}</h2>
+        <p>Demo Patient ID: {demoPatient.patientId}</p>
+      </div>
+      <div className="profile-meta">
+        <span>Blood group</span>
+        <strong>{demoPatient.bloodGroup}</strong>
+      </div>
+      <div className="profile-meta">
+        <span>Last demo visit</span>
+        <strong>{demoPatient.lastVisit}</strong>
+      </div>
+    </div>
+
+    <div className="dashboard-two-column">
+      <div className="data-panel">
+        <h3>Personal Information</h3>
+        <div className="list-row">
+          <div>
+            <small>Full Name</small>
+            <strong>{demoPatient.name}</strong>
+          </div>
+        </div>
+        <div className="list-row">
+          <div>
+            <small>Patient Identification Number</small>
+            <strong>{demoPatient.patientId}</strong>
+          </div>
+        </div>
+      </div>
+
+      <div className="data-panel">
+        <h3>Health Information</h3>
+        <div className="list-row">
+          <div>
+            <small>Blood Group</small>
+            <strong>{demoPatient.bloodGroup}</strong>
+          </div>
+        </div>
+        <div className="list-row">
+          <div>
+            <small>Most Recent Visit</small>
+            <strong>{demoPatient.lastVisit}</strong>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <p className="simulation-note">
+      Demonstration only. These details are synthetic examples, not real patient records.
+    </p>
+  </section>
+) : (
+  <section className="profile-card" aria-label="Demo patient profile">
+    <div className="profile-avatar">AM</div>
+    <div className="profile-details">
+      <span className="profile-label">SYNTHETIC PATIENT PROFILE</span>
+      <h2>{demoPatient.name}</h2>
+      <p>Demo Patient ID: {demoPatient.patientId}</p>
+    </div>
+    <div className="profile-meta">
+      <span>Blood group</span>
+      <strong>{demoPatient.bloodGroup}</strong>
+    </div>
+    <div className="profile-meta">
+      <span>Last demo visit</span>
+      <strong>{demoPatient.lastVisit}</strong>
+    </div>
+  </section>
+)}
+
 
           <div className="section-heading" id="records">
             <div>
@@ -203,8 +321,6 @@ function PatientDashboard({ onSignOut }) {
               </p>
             </div>
           </section>
-
-
 <section className="security-lab-card" id="security-lab">
   <div className="security-lab-icon">⬡</div>
 
@@ -285,14 +401,11 @@ function PatientDashboard({ onSignOut }) {
     </div>
 
 <div className="simulation-controls">
-
 <button
   type="button"
   className="run-simulation-btn"
-
 onClick={() => {
   setSimulationRun(true)
-
   const panel = document.getElementById("simulation-results")
   if (panel) {
     panel.hidden = false
@@ -318,7 +431,7 @@ onClick={() => {
   className="simulation-results"
   hidden={!simulationRun}
 >
-  <div className="simulation-results-heading">
+<div className="simulation-results-heading">
     <span className="simulation-status-dot" />
     FRONTEND SIMULATION RESULTS
   </div>
