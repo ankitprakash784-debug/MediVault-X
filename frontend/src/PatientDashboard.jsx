@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState } from 'react';
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || '';
 import './PatientDashboard.css'
 
 const demoPatient = {
@@ -52,7 +53,7 @@ useEffect(() => {
     setAuditError('')
 
     try {
-      const response = await fetch('/api/security/audit-log', {
+      const response = await fetch(`${API_BASE_URL}/api/security/audit-log`, {
         headers: {
           'X-Demo-Patient': '101',
         },
@@ -128,7 +129,7 @@ useEffect(() => {
     await Promise.all(
       requests.map(async (request) => {
         try {
-          const response = await fetch(request.url, { headers })
+          const response = await fetch(`${API_BASE_URL}${request.url}`, { headers })
           const data = await response.json()
 
           if (!response.ok) {
@@ -621,8 +622,8 @@ onClick={async () => {
     })
 
     const response = await fetch(
-      `/api/security/breach-rehearsal?${query.toString()}`,
-      {
+  `${API_BASE_URL}/api/security/breach-rehearsal?${query.toString()}`,
+  {
         headers: {
           'X-Demo-Patient': requesterId.trim(),
         },
