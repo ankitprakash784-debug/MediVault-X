@@ -1,5 +1,4 @@
-
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import './PatientDashboard.css'
 
 const demoPatient = {
@@ -25,18 +24,165 @@ const visits = [
   { clinic: 'Demo Wellness Centre', doctor: 'Dr. Jordan (synthetic)', date: '12 Oct 2026', reason: 'Wellness review' },
 ]
 
-function PatientDashboard({ onSignOut }) {
-  const [requesterId, setRequesterId] = useState('PAT-DEMO-1001')
-  const [recordOwnerId, setRecordOwnerId] = useState('PAT-DEMO-2002')
-  const [simulationRun, setSimulationRun] = useState(false)
 
+function PatientDashboard({ onSignOut }) {
+  const [activeSection, setActiveSection] = useState('overview')
+  const [requesterId, setRequesterId] = useState('101')
+  const [recordOwnerId, setRecordOwnerId] = useState('102')
+  const [simulationRun, setSimulationRun] = useState(false)
+  const [auditEvents, setAuditEvents] = useState([])
+  const [auditPage, setAuditPage] = useState(1)
+  const AUDIT_PAGE_SIZE = 7
+  const [auditLoading, setAuditLoading] = useState(false)
+  const [auditError, setAuditError] = useState('')
+  const [simulationResult, setSimulationResult] = useState(null)
+  const [simulationError, setSimulationError] = useState('')
+  const [simulationLoading, setSimulationLoading] = useState(false)
+  const [medicalRecords, setMedicalRecords] = useState([])
+  const [prescriptionsData, setPrescriptionsData] = useState([])
+  const [recordsLoading, setRecordsLoading] = useState(false)
+  const [prescriptionsLoading, setPrescriptionsLoading] = useState(false)
+  const [recordsError, setRecordsError] = useState('')
+  const [prescriptionsError, setPrescriptionsError] = useState('')
+useEffect(() => {
+  let isMounted = true
+
+  async function loadAuditEvents() {
+    setAuditLoading(true)
+    setAuditError('')
+
+    try {
+      const response = await fetch('/api/security/audit-log', {
+        headers: {
+          'X-Demo-Patient': '101',
+        },
+      })
+
+      const data = await response.json()
+
+      if (!response.ok) {
+        throw new Error(
+          typeof data.detail === 'string'
+            ? data.detail
+            : 'Could not load audit history.'
+        )
+      }
+
+      if (isMounted) {
+        setAuditEvents(
+          Array.isArray(data.events) ? [...data.events].reverse() : []
+        )
+      }
+    } catch (error) {
+      if (isMounted) {
+        setAuditError(
+          error instanceof Error
+            ? error.message
+            : 'Could not connect to the backend.'
+        )
+      }
+    } finally {
+      if (isMounted) {
+        setAuditLoading(false)
+      }
+    }
+  }
+
+  loadAuditEvents()
+
+  return () => {
+    isMounted = false
+  }
+}, [])
+
+useEffect(() => {
+  let isMounted = true
+
+  async function loadPatientData() {
+    setRecordsLoading(true)
+    setPrescriptionsLoading(true)
+    setRecordsError('')
+    setPrescriptionsError('')
+
+    const headers = {
+      'X-Demo-Patient': '101',
+    }
+
+    const requests = [
+      {
+        url: '/api/patients/101/records',
+        setData: setMedicalRecords,
+        setLoading: setRecordsLoading,
+        setError: setRecordsError,
+        key: 'records',
+      },
+      {
+        url: '/api/patients/101/prescriptions',
+        setData: setPrescriptionsData,
+        setLoading: setPrescriptionsLoading,
+        setError: setPrescriptionsError,
+        key: 'prescriptions',
+      },
+    ]
+
+    await Promise.all(
+      requests.map(async (request) => {
+        try {
+          const response = await fetch(request.url, { headers })
+          const data = await response.json()
+
+          if (!response.ok) {
+            throw new Error(
+              typeof data.detail === 'string'
+                ? data.detail
+                : `Could not load ${request.key}.`
+            )
+          }
+
+          if (isMounted) {
+            setDataFromResponse(request, data)
+          }
+        } catch (error) {
+          if (isMounted) {
+            request.setError(
+              error instanceof Error
+                ? error.message
+                : `Could not load ${request.key}.`
+            )
+          }
+        } finally {
+          if (isMounted) {
+            request.setLoading(false)
+          }
+        }
+      })
+    )
+  }
+
+  function setDataFromResponse(request, data) {
+    const items = data[request.key]
+    request.setData(Array.isArray(items) ? items : [])
+  }
+
+  loadPatientData()
+
+  return () => {
+    isMounted = false
+  }
+}, [])
+
+const auditTotalPages = Math.max(
+  1,
+  Math.ceil(auditEvents.length / AUDIT_PAGE_SIZE)
+)
+
+const paginatedAuditEvents = auditEvents.slice(
+  (auditPage - 1) * AUDIT_PAGE_SIZE,
+  auditPage * AUDIT_PAGE_SIZE
+)
   const requestValid =
     requesterId.trim() !== '' && recordOwnerId.trim() !== ''
 
-  const accessAllowed =
-    requestValid &&
-    requesterId.trim().toLowerCase() ===
-      recordOwnerId.trim().toLowerCase()
 
 
   return (
@@ -71,12 +217,55 @@ function PatientDashboard({ onSignOut }) {
           <p className="sidebar-label">PATIENT WORKSPACE</p>
 
           <nav aria-label="Patient navigation">
-            <a className="nav-item active" href="#overview">◈ <span>Overview</span></a>
-            <a className="nav-item" href="#records">▤ <span>Medical Records</span></a>
-            <a className="nav-item" href="#prescriptions">℞ <span>Prescriptions</span></a>
-            <a className="nav-item" href="#visits">◷ <span>Visit History</span></a>
-            <a className="nav-item" href="#access-history">⌁ <span>Access History</span></a>
-            <a className="nav-item security-nav" href="#security-lab">⬡ <span>Security Lab</span></a>
+            <a
+  className={`nav-item ${activeSection === 'overview' ? 'active' : ''}`}
+  href="#overview"
+  onClick={() => setActiveSection('overview')}
+>
+  ◈ <span>Overview</span>
+</a>
+<a
+  className={`nav-item ${activeSection === 'profile' ? 'active' : ''}`}
+  href="#patient-profile"
+  onClick={() => setActiveSection('profile')}
+>
+  ◉ <span>Patient Profile</span>
+</a>
+            <a
+  className={`nav-item ${activeSection === 'records' ? 'active' : ''}`}
+  href="#records"
+  onClick={() => setActiveSection('records')}
+>
+  ▤ <span>Medical Records</span>
+</a>
+            <a
+  className={`nav-item ${activeSection === 'prescriptions' ? 'active' : ''}`}
+  href="#prescriptions"
+  onClick={() => setActiveSection('prescriptions')}
+>
+  ℞ <span>Prescriptions</span>
+</a>
+           <a
+  className={`nav-item ${activeSection === 'visits' ? 'active' : ''}`}
+  href="#visits"
+  onClick={() => setActiveSection('visits')}
+>
+  ◷ <span>Visit History</span>
+</a>
+           <a
+  className={`nav-item ${activeSection === 'access-history' ? 'active' : ''}`}
+  href="#access-history"
+  onClick={() => setActiveSection('access-history')}
+>
+  ⌁ <span>Access History</span>
+</a>
+           <a
+  className={`nav-item security-nav ${activeSection === 'security-lab' ? 'active' : ''}`}
+  href="#security-lab"
+  onClick={() => setActiveSection('security-lab')}
+>
+  ⬡ <span>Security Lab</span>
+</a>
           </nav>
 
           <div className="sidebar-security-note">
@@ -122,21 +311,45 @@ function PatientDashboard({ onSignOut }) {
               <strong>{demoPatient.lastVisit}</strong>
             </div>
           </section>
+<section id="patient-profile" className="patient-profile-section">
+  <div className="section-heading">
+    <div>
+      <h2>Patient Profile</h2>
+      <p>Synthetic patient information for this demo.</p>
+    </div>
+  </div>
 
+  <div className="profile-card" aria-label="Demo patient profile">
+    <div className="profile-avatar">AM</div>
+    <div className="profile-details">
+      <span className="profile-label">SYNTHETIC PATIENT PROFILE</span>
+      <h2>{demoPatient.name}</h2>
+      <p>Demo Patient ID: {demoPatient.patientId}</p>
+    </div>
+    <div className="profile-meta">
+      <span>Blood group</span>
+      <strong>{demoPatient.bloodGroup}</strong>
+    </div>
+    <div className="profile-meta">
+      <span>Last demo visit</span>
+      <strong>{demoPatient.lastVisit}</strong>
+    </div>
+  </div>
+</section>
           <div className="section-heading" id="records">
             <div>
               <h2>Medical records</h2>
               <p>Example reports available in this local demo.</p>
             </div>
-            <span className="count-chip">{records.length} examples</span>
+            <span className="count-chip">{medicalRecords.length} records</span>
           </div>
 
           <div className="records-grid">
-            {records.map((record) => (
-              <article className="record-card" key={record.name}>
+            {medicalRecords.map((record) => (
+              <article className="record-card" key={record.record_id}>
                 <div className="record-icon">▤</div>
                 <div className="record-status">Demo example</div>
-                <h3>{record.name}</h3>
+                <h3>{record.type}</h3>
                 <p>{record.type}</p>
                 <div className="record-date">{record.date}</div>
               </article>
@@ -152,12 +365,14 @@ function PatientDashboard({ onSignOut }) {
                 </div>
               </div>
 
-              {prescriptions.map((item) => (
-                <article className="list-row" key={item.name}>
+              {prescriptionsData.map((item) => (
+                <article className="list-row" key={item.prescription_id}>
                   <span className="list-icon">℞</span>
                   <div>
-                    <strong>{item.name}</strong>
-                    <p>{item.details}</p>
+                    <strong>{item.medicine}</strong>
+                    <p className="prescription-id">
+  Prescription ID: {item.prescription_id}
+</p>
                     <small>{item.date}</small>
                   </div>
                 </article>
@@ -186,23 +401,111 @@ function PatientDashboard({ onSignOut }) {
           </div>
 
           <section className="data-panel access-panel" id="access-history">
-            <div className="section-heading compact-heading">
-              <div>
-                <h2>Access history</h2>
-                <p>Backend audit events have not been connected yet.</p>
-              </div>
-              <span className="pending-chip">NOT CONNECTED</span>
-            </div>
+  <div className="section-heading compact-heading">
+    <div>
+      <h2>Access History</h2>
+      <p>Actual backend audit events</p>
+    </div>
+    <span className="pending-chip">
+      {auditLoading ? 'LOADING' : auditError ? 'ERROR' : 'CONNECTED'}
+    </span>
+  </div>
 
-            <div className="empty-state">
-              <span>⌁</span>
-              <strong>No live audit events available</strong>
-              <p>
-                Actual access history will appear here when the backend provides it.
-                No audit events are being fabricated in this demo.
-              </p>
-            </div>
-          </section>
+  {auditLoading ? (
+    <div className="empty-state">
+      <span>...</span>
+      <strong>Loading access history</strong>
+      <p>Fetching audit events from the backend.</p>
+    </div>
+  ) : auditError ? (
+    <div className="empty-state" role="alert">
+      <strong>Could not load access history</strong>
+      <p>{auditError}</p>
+    </div>
+  ) : auditEvents.length === 0 ? (
+    <div className="empty-state">
+      <span>...</span>
+      <strong>No audit events available</strong>
+      <p>No backend audit events have been recorded yet.</p>
+    </div>
+  ) : (
+   
+<div className="audit-history-list">
+  <div className="audit-history-summary">
+    <div>
+      <strong>Security audit trail</strong>
+      <p>{auditEvents.length} recorded events · Synthetic demo</p>
+    </div>
+    <span className="audit-total">{auditEvents.length} events</span>
+  </div>
+
+  {paginatedAuditEvents.map((event, index) => (
+    <article
+      className="audit-event-row"
+      key={`${event.timestamp}-${index}`}
+    >
+      <div
+        className={`audit-event-indicator ${
+          event.outcome === 'allowed' ? 'audit-indicator-allowed' : 'audit-indicator-denied'
+        }`}
+      >
+        {event.outcome === 'allowed' ? '✓' : '!'}
+      </div>
+
+      <div className="audit-event-main">
+        <div className="audit-event-title">
+          <strong>{event.resource.replaceAll('-', ' ')}</strong>
+          <span
+            className={`audit-status ${
+              event.outcome === 'allowed' ? 'audit-status-allowed' : 'audit-status-denied'
+            }`}
+          >
+            {event.outcome?.toUpperCase() ?? 'UNKNOWN'}
+          </span>
+        </div>
+
+        <p>
+          Actor <strong>{event.actor_id}</strong>
+          <span className="audit-separator">→</span>
+          Requested patient <strong>{event.requested_patient_id}</strong>
+        </p>
+
+        <time dateTime={event.timestamp}>
+          {event.timestamp
+            ? new Date(event.timestamp).toLocaleString()
+            : 'Time unavailable'}
+        </time>
+      </div>
+    </article>
+  ))}
+</div>
+  )}
+
+<div className="audit-pagination">
+  <button
+    type="button"
+    onClick={() => setAuditPage((page) => Math.max(1, page - 1))}
+    disabled={auditPage === 1}
+  >
+    ← Previous
+  </button>
+
+  <span>
+    Page {auditPage} of {auditTotalPages}
+  </span>
+
+  <button
+    type="button"
+    onClick={() =>
+      setAuditPage((page) => Math.min(auditTotalPages, page + 1))
+    }
+    disabled={auditPage === auditTotalPages}
+  >
+    Next →
+  </button>
+</div>
+
+</section>
 
 
 <section className="security-lab-card" id="security-lab">
@@ -290,18 +593,64 @@ function PatientDashboard({ onSignOut }) {
   type="button"
   className="run-simulation-btn"
 
-onClick={() => {
-  setSimulationRun(true)
 
-  const panel = document.getElementById("simulation-results")
+onClick={async () => {
+  setSimulationRun(true)
+  setSimulationLoading(true)
+  setSimulationError('')
+  setSimulationResult(null)
+
+  const panel = document.getElementById('simulation-results')
   if (panel) {
     panel.hidden = false
     panel.scrollIntoView({
-      behavior: "smooth",
-      block: "nearest",
+      behavior: 'smooth',
+      block: 'nearest',
     })
   }
+
+  if (!requestValid) {
+    setSimulationError('Both synthetic patient identifiers are required.')
+    setSimulationLoading(false)
+    return
+  }
+
+  try {
+    const query = new URLSearchParams({
+      requested_patient_id: recordOwnerId.trim(),
+    })
+
+    const response = await fetch(
+      `/api/security/breach-rehearsal?${query.toString()}`,
+      {
+        headers: {
+          'X-Demo-Patient': requesterId.trim(),
+        },
+      }
+    )
+
+    const data = await response.json()
+
+    if (!response.ok) {
+      throw new Error(
+        typeof data.detail === 'string'
+          ? data.detail
+          : 'The backend could not complete the simulation.'
+      )
+    }
+
+    setSimulationResult(data)
+  } catch (error) {
+    setSimulationError(
+      error instanceof Error
+        ? error.message
+        : 'Could not connect to the backend.'
+    )
+  } finally {
+    setSimulationLoading(false)
+  }
 }}
+
 
 >
   Run Security Simulation <span>→</span>
@@ -313,6 +662,7 @@ onClick={() => {
   </p>
 
 
+
 <div
   id="simulation-results"
   className="simulation-results"
@@ -320,7 +670,11 @@ onClick={() => {
 >
   <div className="simulation-results-heading">
     <span className="simulation-status-dot" />
-    FRONTEND SIMULATION RESULTS
+    {simulationLoading
+      ? 'RUNNING BACKEND SIMULATION'
+      : simulationError
+        ? 'BACKEND SIMULATION ERROR'
+        : 'BACKEND SIMULATION RESULTS'}
   </div>
 
   <div className="simulation-request-details">
@@ -328,45 +682,67 @@ onClick={() => {
       <span>Requester Patient ID</span>
       <strong>{requesterId.trim() || 'Not provided'}</strong>
     </div>
-
     <div>
       <span>Requested Record Owner ID</span>
       <strong>{recordOwnerId.trim() || 'Not provided'}</strong>
     </div>
   </div>
 
-  {!requestValid ? (
-    <div className="simulation-decision decision-invalid">
-      <strong>INVALID REQUEST</strong>
-      <p>Both synthetic patient identifiers are required.</p>
+  {simulationLoading ? (
+    <div className="simulation-decision">
+      <strong>Loading...</strong>
+      <p>Waiting for the backend response.</p>
     </div>
-  ) : accessAllowed ? (
-    <div className="simulation-decision decision-allowed">
-      <strong>SIMULATED RESULT: ALLOW</strong>
-      <p>
-        The identifiers match in this simplified demo rule. This is not
-        proof of authorization in a real application.
-      </p>
+  ) : simulationError ? (
+    <div className="simulation-decision decision-invalid" role="alert">
+      <strong>REQUEST FAILED</strong>
+      <p>{simulationError}</p>
     </div>
+  ) : simulationResult ? (
+    <>
+      <div
+        className={`simulation-decision ${
+          simulationResult.protected_simulation?.allowed
+            ? 'decision-allowed'
+            : 'decision-denied'
+        }`}
+      >
+        <strong>
+          PROTECTED RESULT:{' '}
+          {simulationResult.protected_simulation?.outcome?.toUpperCase() ??
+            'UNKNOWN'}
+        </strong>
+        <p>{simulationResult.protected_simulation?.explanation}</p>
+      </div>
+
+      <div className="simulation-decision decision-denied">
+        <strong>
+          VULNERABLE MODEL:{' '}
+          {simulationResult.vulnerable_simulation?.would_allow
+            ? 'WOULD ALLOW'
+            : 'WOULD DENY'}
+        </strong>
+        <p>{simulationResult.vulnerable_simulation?.explanation}</p>
+      </div>
+
+      <div className="simulation-audit-note">
+        <strong>Backend authorization evidence</strong>
+        <p>
+          {simulationResult.is_counterfactual_demo &&
+          simulationResult.uses_synthetic_data_only
+            ? 'Backend response received. This is a counterfactual simulation using synthetic data only; it does not test a live healthcare system.'
+            : 'Backend returned a response, but its demo metadata needs verification.'}
+        </p>
+      </div>
+    </>
   ) : (
-    <div className="simulation-decision decision-denied">
-      <strong>SIMULATED RESULT: DENY</strong>
-      <p>
-        The requester ID does not match the requested record owner ID.
-        Access should be denied unless the backend confirms another valid
-        authorization grant.
-      </p>
+    <div className="simulation-decision">
+      <strong>READY</strong>
+      <p>Run the simulation to request a result from the backend.</p>
     </div>
   )}
-
-  <div className="simulation-audit-note">
-    <strong>Authorization evidence</strong>
-    <p>
-      No backend request was sent. This result was calculated locally from
-      synthetic identifiers and is not a live security test.
-    </p>
-  </div>
 </div>
+
 
 </div>
 
